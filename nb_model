@@ -1,0 +1,43 @@
+# Bayesian Negative Binomial Model with PyMC (with x error treatment)
+
+# data (already in log)
+x_obs = df_red['log_mass_gal'].values
+x_err = df_red['log_mass_gal_err'].values
+y_obs = df_red['n'].values
+N = len(y_obs)
+
+# empirical values used only to scale weakly informative priors
+x_mean = np.mean(x_obs)
+x_std = np.std(x_obs)
+
+with pm.Model() as model_glm_errx:
+    
+    # priors for regression parameters
+    beta0 = pm.Normal('beta0', mu=0, sigma=5) # intercept
+    beta1 = pm.Normal('beta1', mu=0, sigma=2) # slope
+    alpha = pm.HalfNormal('alpha', sigma=5) # NB overdispersion
+
+    # hyperpriors for the population distribution of the latent true x values
+    mu_x = pm.Normal("mu_x", mu=x_mean, sigma=2 * x_std)
+    sigma_x = pm.HalfNormal("sigma_x", sigma=x_std)
+    
+    # latent ("true") variable
+    x_true = pm.Normal('x_true', mu=mu_x, sigma=sigma_x, shape=N)
+
+    # connects x_true to x_obs
+    x_model = pm.Normal('x_model', mu=x_true, sigma=x_err, observed=x_obs)
+
+    # linear predictor
+    linp = beta0 + beta1 * x_true
+    mu = pm.math.exp(linp) # link function (not canonical)
+
+    # likelihood
+    y_model = pm.NegativeBinomial('y_model', mu=mu, alpha=alpha, observed=y_obs)
+
+    trace = pm.sample(draws=1000, tune=1000, target_accept=0.95)
+
+
+# Resultados
+az.summary(trace)
+az.plot_trace(trace)
+plt.show()
