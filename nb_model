@@ -1,3 +1,5 @@
+import pymc as pm
+
 # Bayesian Negative Binomial Model with PyMC (with x error treatment)
 
 # data (already in log)
